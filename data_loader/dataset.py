@@ -487,3 +487,10 @@ class DevicePrefetcher:
         for thread in getattr(self, "_prefetch_threads", ()):
             if thread is not threading.current_thread():
                 thread.join(timeout=1.0)
+
+
+# A stream that several trainings share (runs/feed4.py)
+import os as _os
+
+if _os.environ.get("FEED"):
+    from feedpatch import RingProvider as SparseBatchProvider  # noqa: F811,E402

@@ -643,4 +643,11 @@ class NNUE(nn.Module):
             row_weight,
         )
 
+        import os as _os
+        if self.training and _os.environ.get("JOINT"):
+            if not hasattr(NNUE, "_joint"):
+                from joint import Joint
+                NNUE._joint = Joint()
+            sf_loss = NNUE._joint.loss(sf_loss, scorenet, lambda v: self._sf_loss_fn(v, pf, raw_outcome, self.config.loss_params, actual_lambda, row_weight))
+
         return sf_loss

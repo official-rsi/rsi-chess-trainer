@@ -1,0 +1,9 @@
+--features=Full_Threats+PP_3Wide+K32H3^
+--l1=1024
+--l2=32
+--ls-keys=piececount:queen:pawnhalf:manyoffi
+--ls-factors=piececount+queen:pawnhalf:manyoffi
+--ls-remap-data=official-stockfish/master-binpacks/fishpack32.binpack
+--ls-remap-min=50
+--no-ft-hier-factors
+--compression=none

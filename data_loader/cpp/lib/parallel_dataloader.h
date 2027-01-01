@@ -415,6 +415,17 @@ namespace binpack
                      throw std::runtime_error("Empty or corrupted file: " + path);
                 }
 
+                // Every entry begins at a chunk of its own, otherwise each new stream
+                // (and each further entry of the same file) reads the same beginnings again
+                static const bool randomStart = std::getenv("NNUE_LOADER_RANDOM_START") != nullptr;
+                if (randomStart && m_cyclic)
+                {
+                    static std::mt19937_64 startRng(std::random_device{}());
+                    const std::size_t chunks = std::max<std::size_t>(1, file.sizeBytes() / chunkSize);
+                    if (!file.skipChunks(startRng() % chunks) || !file.hasNextChunk())
+                        file.seek_to_start();
+                }
+
                 sizes.emplace_back(file.sizeBytes());
             }
 
@@ -483,6 +494,14 @@ namespace binpack
                                 : 1.0 / static_cast<double>(sizes.size());
                 }
                 m_balance.recentBytes.assign(sizes.size(), 0);
+                // A random phase for every file, otherwise all files of one size are read at the same moment
+                if (std::getenv("NNUE_LOADER_RANDOM_START"))
+                {
+                    std::mt19937_64 phaseRng(std::random_device{}());
+                    std::uniform_real_distribution<double> phase(0.0, static_cast<double>(chunkSize));
+                    for (auto& r : m_balance.recentBytes)
+                        r = phase(phaseRng);
+                }
                 m_balance.claimed.assign(sizes.size(), 0);
 
                 const int windowMb =

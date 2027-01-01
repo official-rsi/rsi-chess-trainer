@@ -1,0 +1,24 @@
+# n36: a team of 8 networks, one set, start=g8 steps=131072 list=f9 lam=.8 asym=.5 leela=1 tree=.5 game6=3 mv7=3 ltc6=3 tree6=3 mv7s= ltc6s= pick=.35 rho=.7 lr=2.8e-5 n=8
+# from g8 = average of n27 n33 n34; fresh files of every kind: public trees with BT6 labels, MontyValue7 parts, test80, trees BT4; loader with random starts and phases; twin of n35 with 7 % of the bytes quiet positions of our own searches
+tag n36
+steps 131072
+list /root/tools/lists/f9
+feed c4
+workers 120
+feedopts slots=64 tree_sample_accept=1.0
+save 16384
+raw 2
+pick team same
+card0 0
+cpus 0-5,192-197;6-11,198-203;12-17,204-209;18-23,210-215;96-101,288-293;102-107,294-299;108-113,300-305;114-119,306-311
+feedcpu 24-95,216-287
+feednice 0
+joint .7 0,1,2,3,4,5,6,7
+net g8_0 c4 --lr=2.8e-5 --anchor-wd=0 --nnz-sparse-penalty=2.5e-4 --qp-asymmetry=.5 --leela96-loss-weight=3.0 --bt6-game-loss-weight=0.3 --ltc-out-scaling=205.0 --start-lambda=.8 --end-lambda=.8 --lambda-cycle-delta=0.0 env:BLK_TAU=0.03125 env:PICK=.35 env:PICK_KIND=tree:.5,tree6:3,game6:3,mv7:3,ltc6:3,t80a:5,t80b:5,tree8:3
+net g8_1 c4 --lr=2.8e-5 --anchor-wd=0 --nnz-sparse-penalty=2.5e-4 --qp-asymmetry=.5 --leela96-loss-weight=3.0 --bt6-game-loss-weight=0.3 --ltc-out-scaling=205.0 --start-lambda=.8 --end-lambda=.8 --lambda-cycle-delta=0.0 env:BLK_TAU=0.03125 env:PICK=.35 env:PICK_KIND=tree:.5,tree6:3,game6:3,mv7:3,ltc6:3,t80a:5,t80b:5,tree8:3
+net g8_2 c4 --lr=2.8e-5 --anchor-wd=0 --nnz-sparse-penalty=2.5e-4 --qp-asymmetry=.5 --leela96-loss-weight=3.0 --bt6-game-loss-weight=0.3 --ltc-out-scaling=205.0 --start-lambda=.8 --end-lambda=.8 --lambda-cycle-delta=0.0 env:BLK_TAU=0.03125 env:PICK=.35 env:PICK_KIND=tree:.5,tree6:3,game6:3,mv7:3,ltc6:3,t80a:5,t80b:5,tree8:3
+net g8_3 c4 --lr=2.8e-5 --anchor-wd=0 --nnz-sparse-penalty=2.5e-4 --qp-asymmetry=.5 --leela96-loss-weight=3.0 --bt6-game-loss-weight=0.3 --ltc-out-scaling=205.0 --start-lambda=.8 --end-lambda=.8 --lambda-cycle-delta=0.0 env:BLK_TAU=0.03125 env:PICK=.35 env:PICK_KIND=tree:.5,tree6:3,game6:3,mv7:3,ltc6:3,t80a:5,t80b:5,tree8:3
+net g8_4 c4 --lr=2.8e-5 --anchor-wd=0 --nnz-sparse-penalty=2.5e-4 --qp-asymmetry=.5 --leela96-loss-weight=3.0 --bt6-game-loss-weight=0.3 --ltc-out-scaling=205.0 --start-lambda=.8 --end-lambda=.8 --lambda-cycle-delta=0.0 env:BLK_TAU=0.03125 env:PICK=.35 env:PICK_KIND=tree:.5,tree6:3,game6:3,mv7:3,ltc6:3,t80a:5,t80b:5,tree8:3
+net g8_5 c4 --lr=2.8e-5 --anchor-wd=0 --nnz-sparse-penalty=2.5e-4 --qp-asymmetry=.5 --leela96-loss-weight=3.0 --bt6-game-loss-weight=0.3 --ltc-out-scaling=205.0 --start-lambda=.8 --end-lambda=.8 --lambda-cycle-delta=0.0 env:BLK_TAU=0.03125 env:PICK=.35 env:PICK_KIND=tree:.5,tree6:3,game6:3,mv7:3,ltc6:3,t80a:5,t80b:5,tree8:3
+net g8_6 c4 --lr=2.8e-5 --anchor-wd=0 --nnz-sparse-penalty=2.5e-4 --qp-asymmetry=.5 --leela96-loss-weight=3.0 --bt6-game-loss-weight=0.3 --ltc-out-scaling=205.0 --start-lambda=.8 --end-lambda=.8 --lambda-cycle-delta=0.0 env:BLK_TAU=0.03125 env:PICK=.35 env:PICK_KIND=tree:.5,tree6:3,game6:3,mv7:3,ltc6:3,t80a:5,t80b:5,tree8:3
+net g8_7 c4 --lr=2.8e-5 --anchor-wd=0 --nnz-sparse-penalty=2.5e-4 --qp-asymmetry=.5 --leela96-loss-weight=3.0 --bt6-game-loss-weight=0.3 --ltc-out-scaling=205.0 --start-lambda=.8 --end-lambda=.8 --lambda-cycle-delta=0.0 env:BLK_TAU=0.03125 env:PICK=.35 env:PICK_KIND=tree:.5,tree6:3,game6:3,mv7:3,ltc6:3,t80a:5,t80b:5,tree8:3

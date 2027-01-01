@@ -15,6 +15,9 @@ import triton as tr
 import triton.language as tl
 
 _route_kernels = {}
+BLOCK_OF = lambda count: (
+    256 if count <= 256 else 512
+)  # threads a block, at least one for every bucket
 
 
 @torch.compiler.disable(recursive=False)
@@ -48,8 +51,8 @@ extern "C" __global__ void route(const long long* ids,int* rows,int* counts,int 
         torch.cuda.current_stream(indices.device).cuda_stream
     )
     kernel(
-        (tr.cdiv(len(indices), 256),),
-        (256,),
+        (tr.cdiv(len(indices), BLOCK_OF(count)),),
+        (BLOCK_OF(count),),
         (indices.data_ptr(), rows.data_ptr(), counts.data_ptr(), len(indices)),
         stream=stream,
     )
@@ -377,7 +380,7 @@ def grouped_l1_applicable(x, weight, bias, count: int) -> bool:
         and 64 <= k <= 4096
         and k % 64 == 0
         and 1 <= n <= 128
-        and count <= 256
+        and count <= 512
         and x.ndim == 2
         and x.shape[0] > 0
         and x.shape[1] == k

@@ -1,5 +1,14 @@
+import os
+
 import torch
 from torch import nn
+
+_BLK_TAU = float(os.environ.get("BLK_TAU", "0"))
+if _BLK_TAU > 0:
+    print(
+        f"[blkpen] the penalty for active blocks counts min(largest activation / {_BLK_TAU}, 1)",
+        flush=True,
+    )
 
 from .config import ModelConfig
 from .modules import ComposedFeatureTransformer, LayerStacks, get_feature_cls
@@ -26,7 +35,12 @@ class NNUEModel(nn.Module):
         # The data loader computes the layer-stack index from these keys
         self.ls_keys = config.ls_keys
 
-        self.input = ComposedFeatureTransformer(feature_cls, self.L1, self.quantization)
+        self.input = ComposedFeatureTransformer(
+            feature_cls,
+            self.L1,
+            self.quantization,
+            hier_factors=config.ft_hier_factors,
+        )
         self.feature_name = self.input.FEATURE_NAME
         self.input_feature_name = self.input.INPUT_FEATURE_NAME
         self.feature_hash = self.input.HASH
@@ -117,6 +131,7 @@ class NNUEModel(nn.Module):
         layer_stack_indices: torch.Tensor,
         fake_quantize_acts: bool = True,
         fake_quantize_weights: bool = True,
+        return_blk_max: bool = False,
     ):
         layer_stack_indices = self.layer_stacks.stack_remap[layer_stack_indices]
 
@@ -128,8 +143,17 @@ class NNUEModel(nn.Module):
             fake_quantize_acts,
             fake_quantize_weights,
         )
+        blk_max_mean = None
+        if return_blk_max:
+            blk = l0_.view(l0_.shape[0], -1, 4)
+            blk_max_mean = (
+                (blk.amax(dim=-1) / _BLK_TAU).clamp(max=1.0).mean(dim=1)
+                if _BLK_TAU > 0
+                else blk.amax(dim=-1).mean(dim=1)
+            )  # one number a position (pick.py)
         x = self.layer_stacks(
             l0_, layer_stack_indices, fake_quantize_acts, fake_quantize_weights
         )
-
+        if return_blk_max:
+            return x, blk_max_mean
         return x

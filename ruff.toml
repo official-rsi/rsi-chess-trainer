@@ -23,6 +23,7 @@ exclude = [
     "build",
     "dist",
     "node_modules",
+    "runs",
     "site-packages",
     "venv"
 ]

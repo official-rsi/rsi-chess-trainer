@@ -1,6 +1,7 @@
 """Batches from the C++ loader (SparseBatchProvider, FenBatchProvider) and the device-side
 prefetching that feeds them to training (DevicePrefetcher)."""
 
+import os
 import queue
 import threading
 import time
@@ -487,3 +488,10 @@ class DevicePrefetcher:
         for thread in getattr(self, "_prefetch_threads", ()):
             if thread is not threading.current_thread():
                 thread.join(timeout=1.0)
+
+
+# A stream that several trainings share (runs/feed4.py)
+if os.environ.get("FEED"):
+    import feedpatch
+
+    SparseBatchProvider = feedpatch.RingProvider

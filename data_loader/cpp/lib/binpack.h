@@ -329,7 +329,7 @@ namespace binpack
             return value & ((1u << (4 * groups)) - 1);
         }
 
-        [[nodiscard]] const TrainingDataEntry& nextEntry()
+        [[nodiscard]] TrainingDataEntry& nextEntry()
         {
             entry.pos.doMove(entry.move);
             readMoveScore();
@@ -496,12 +496,12 @@ namespace binpack
         }
 
         // Valid until the next read or reset of this ChunkReader.
-        [[nodiscard]] const TrainingDataEntry& nextRef(std::vector<unsigned char>& chunk)
+        [[nodiscard]] TrainingDataEntry& nextRef(std::vector<unsigned char>& chunk)
         {
             if (m_movelistReader.has_value() && m_movelistReader->hasNext())
             {
                 auto& reader = m_movelistReader.value();
-                const auto& entry = reader.nextEntry();
+                auto& entry = reader.nextEntry();
 
                 if (!reader.hasNext())
                 {
@@ -515,7 +515,7 @@ namespace binpack
             const auto entry = readEntry(chunk);
 
             const std::uint16_t numPlies = readPlies(chunk);
-            const auto& reader = m_movelistReader.emplace(
+            auto& reader = m_movelistReader.emplace(
                 entry, chunk.data() + m_offset, numPlies, chunk.size() - m_offset);
 
             if (numPlies == 0)

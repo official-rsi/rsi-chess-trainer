@@ -108,6 +108,10 @@ class LossParams:
     """exponent of the power law used for the mean error"""
     qp_asymmetry: float = 0.22866886710086187
     """Adjust loss if q (prediction) > p (reference)"""
+    leela96_loss_weight: float = 1.0
+    """Loss weight of the rows from leela96 files."""
+    bt6_game_loss_weight: float = 1.0
+    """Loss weight of the BT6-labelled game rows (search-tree samples excluded)."""
     w1: float = 0.0
     """weight boost parameter 1 (default=0.0)"""
     w2: float = 0.5
@@ -118,6 +122,18 @@ class LossParams:
     """Tablebase score remapping scale value (default=20000.0)"""
     tb_remap_decay: float = 0.85
     """Tablebase score remapping decay parameter (default=0.8)"""
+    target_mode: str = "official"
+    """Target transform mode: 'official', 'dual_pf' (legacy C4), or 'matinv_pf' (exact material-inverted SF raw_nnue)."""
+    bt4_out_offset: float = 289.1258344152218
+    """BT4 offset in dual_pf / matinv_pf mode."""
+    bt4_out_scaling: float = 379.98724077106635
+    """BT4 scaling in dual_pf / matinv_pf mode."""
+    ltc_out_offset: float = 0.0
+    """LTC offset in legacy dual_pf mode."""
+    ltc_out_scaling: float = 170.0
+    """LTC scaling in legacy dual_pf mode."""
+    ltc_scale_mult: float = 1.0
+    """Optional multiplier on exact material-inverted LTC raw_nnue before pf(in_offset, in_scaling)."""
 
 
 @dataclass(kw_only=True)
@@ -130,6 +146,16 @@ class NNUEConfig(FeatureConfig):
     """Train without fake quantization (activations and weights) for the first N steps."""
     init_seed: int = -1
     """Seed torch right before the model is built, so the initialization is reproducible; -1 leaves it unseeded."""
+    nnz_sparse_penalty: float = 0.0
+    """Exact T=0 Group-L1 4-neuron block-max sparsity penalty on FT output (0.0 = disabled)."""
+    anchor_wd: float = 0.0
+    """Decoupled L2-SP anchor decay pulling weights toward pretrained init w_0."""
+    anchor_scope: str = "full"
+    """Which non-bias tensors to anchor: 'full' (all FT + dense) or 'partial' (legacy C4 virtual+layer_stacks)."""
+    distill_teacher_paths: str = ""
+    """Comma-separated paths to frozen .pt/.nnue teacher models for online cross-basin soft-label distillation."""
+    distill_blend: float = 0.0
+    """Weight on mean cross-basin teacher pf in [0, 1] (0.0 = disabled)."""
 
     model_config: OmitArgPrefixes[ModelConfig] = field(default_factory=ModelConfig)
     loss_params: OmitArgPrefixes[LossParams] = field(default_factory=LossParams)

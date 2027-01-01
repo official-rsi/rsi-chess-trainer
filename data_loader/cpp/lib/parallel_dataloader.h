@@ -357,7 +357,52 @@ namespace binpack
     {
         static constexpr std::size_t chunkSize = suggestedChunkSize;
         static constexpr std::size_t sharedChunkQueueCapacity = 256;
-        using FileChunk = std::vector<unsigned char>;
+        struct FileChunk
+        {
+            std::vector<unsigned char> data;
+            std::uint8_t source_kind = 0;
+            void swap(FileChunk& other) noexcept
+            {
+                data.swap(other.data);
+                std::swap(source_kind, other.source_kind);
+            }
+            void reserve(std::size_t n) { data.reserve(n); }
+        };
+
+        // group of the file, in the bits above the kind: 1 old Leela games, 2 nodes5000, 3 dfrc, 4 multinet, 5 test80 of 2022, 6 test80 of 2023 and later, 7 wrong is right
+        static std::uint8_t inferGroup(const std::string& path)
+        {
+            const auto has = [&](const char* x) { return path.find(x) != std::string::npos; };
+            if (has("wrongIsRight_nodes5000")) return 7;
+            if (has("T60T70") || has("test60-") || has("test77-") || has("test78-") || has("test79-")) return 1;
+            if (has("nodes5000pv2_UHO")) return 2;
+            if (has("dfrc_n5000")) return 3;
+            if (has("multinet_pv")) return 4;
+            if (has("test80-") && has("16tb7p")) return 5;
+            if (has("test80-")) return 6;
+            return 0;
+        }
+
+        static std::uint8_t inferSourceKind(const std::string& path)
+        {
+            const std::uint8_t k = inferKind(path);
+            return static_cast<std::uint8_t>(k + 8 * (k == 0 ? inferGroup(path) : k == 1 && path.find("montyvalue7") != std::string::npos ? 1 : k == 1 && path.find("fishlong") != std::string::npos ? 2 : k == 1 && (path.find("v11vv.a.") != std::string::npos || path.find("v11vv.b.") != std::string::npos) ? 3 : k == 1 && path.find("v11vv.") != std::string::npos ? 4 : 0));
+        }
+
+        static std::uint8_t inferKind(const std::string& path)
+        {
+            if (path.find("relabel-sfraw") != std::string::npos)
+                return 4;
+            if (path.find("relabel-BT6") != std::string::npos)
+                return 1;
+            if (path.find("ltc-2026") != std::string::npos)
+                return 2;
+            if (path.find("tb5dtm") != std::string::npos || path.find("tb6dtm") != std::string::npos)
+                return 3;
+            if (path.find("leela96") != std::string::npos)
+                return 5;
+            return 0;
+        }
 
         CompressedTrainingDataEntryParallelReader(
             int concurrency,
@@ -383,10 +428,22 @@ namespace binpack
             for (const auto& path : paths)
             {
                 auto& file = m_inputFiles.emplace_back(path, om | std::ios_base::in);
+                m_fileSourceKinds.emplace_back(inferSourceKind(path));
 
                 if (!file.hasNextChunk()) [[unlikely]]
                 {
                      throw std::runtime_error("Empty or corrupted file: " + path);
+                }
+
+                // Every entry begins at a chunk of its own, otherwise each new stream
+                // (and each further entry of the same file) reads the same beginnings again
+                static const bool randomStart = std::getenv("NNUE_LOADER_RANDOM_START") != nullptr;
+                if (randomStart && m_cyclic)
+                {
+                    static std::mt19937_64 startRng(std::random_device{}());
+                    const std::size_t chunks = std::max<std::size_t>(1, file.sizeBytes() / chunkSize);
+                    if (!file.skipChunks(startRng() % chunks) || !file.hasNextChunk())
+                        file.seek_to_start();
                 }
 
                 sizes.emplace_back(file.sizeBytes());
@@ -427,12 +484,44 @@ namespace binpack
                     totalSize += s;
 
                 m_balance.targetShare.resize(sizes.size());
+                double relabelShare = 0.0;
+                if (const char* env_s = std::getenv("HG2_RELABEL_BYTE_SHARE"))
+                {
+                    relabelShare = std::clamp(std::atof(env_s), 0.0, 0.95);
+                }
+                std::uint64_t totalRelabel = 0, totalOther = 0;
                 for (size_t i = 0; i < sizes.size(); ++i)
-                    m_balance.targetShare[i] =
-                        totalSize > 0
-                            ? static_cast<double>(sizes[i]) / static_cast<double>(totalSize)
-                            : 1.0 / static_cast<double>(sizes.size());
+                {
+                    if (m_fileSourceKinds[i] == 4) totalRelabel += sizes[i];
+                    else totalOther += sizes[i];
+                }
+                if (relabelShare > 0.0 && totalRelabel > 0 && totalOther > 0)
+                {
+                    for (size_t i = 0; i < sizes.size(); ++i)
+                    {
+                        if (m_fileSourceKinds[i] == 4)
+                            m_balance.targetShare[i] = relabelShare * (static_cast<double>(sizes[i]) / static_cast<double>(totalRelabel));
+                        else
+                            m_balance.targetShare[i] = (1.0 - relabelShare) * (static_cast<double>(sizes[i]) / static_cast<double>(totalOther));
+                    }
+                }
+                else
+                {
+                    for (size_t i = 0; i < sizes.size(); ++i)
+                        m_balance.targetShare[i] =
+                            totalSize > 0
+                                ? static_cast<double>(sizes[i]) / static_cast<double>(totalSize)
+                                : 1.0 / static_cast<double>(sizes.size());
+                }
                 m_balance.recentBytes.assign(sizes.size(), 0);
+                // A random phase for every file, otherwise all files of one size are read at the same moment
+                if (std::getenv("NNUE_LOADER_RANDOM_START"))
+                {
+                    std::mt19937_64 phaseRng(std::random_device{}());
+                    std::uniform_real_distribution<double> phase(0.0, static_cast<double>(chunkSize));
+                    for (auto& r : m_balance.recentBytes)
+                        r = phase(phaseRng);
+                }
                 m_balance.claimed.assign(sizes.size(), 0);
 
                 const int windowMb =
@@ -658,7 +747,8 @@ namespace binpack
                     if (readNs > kSlowReadWarnNs)
                         warnSlowRead(fileId, readNs);
 
-                    bool success = m_sharedChunkQueue.put(chunk, [this]() {
+                    FileChunk taggedChunk{std::move(chunk), m_fileSourceKinds[fileId]};
+                    bool success = m_sharedChunkQueue.put(taggedChunk, [this]() {
                         return this->m_stopFlag.load();
                     });
 
@@ -682,7 +772,7 @@ namespace binpack
 
             auto worker = [this]()
             {
-                std::vector<unsigned char> m_chunk{};
+                FileChunk m_chunk{};
                 ChunkReader m_chunkReader{};
                 // The predicate has mutable state.
                 std::function<bool(const TrainingDataEntry&)> skipPredicate = m_skipPredicate;
@@ -728,7 +818,9 @@ namespace binpack
 
                 while (!m_stopFlag.load() && !fetchNextChunkFromSharedQueue(m_chunkReader, m_chunk))
                 {
-                    const auto& e = m_chunkReader.nextRef(m_chunk);
+                    auto& e       = m_chunkReader.nextRef(m_chunk.data);
+                    e.source_kind = m_chunk.source_kind & 7;
+                    e.group       = m_chunk.source_kind >> 3;
                     if (m_counter) ++preskip_count;
 
                     if (!skipPredicate || !skipPredicate(e))
@@ -883,6 +975,7 @@ namespace binpack
         int m_concurrency;
         std::atomic_int m_numRunningWorkers;
         std::vector<CompressedTrainingDataFile> m_inputFiles;
+        std::vector<std::uint8_t> m_fileSourceKinds;
         bool m_cyclic;
 
         static constexpr int threadBufferSize = 256 * 256 * 16;
@@ -966,9 +1059,9 @@ namespace binpack
 
         thread_safe_types::ThreadLocalRegistry<LocalBuffer> m_bufferRegistry;
 
-        bool fetchNextChunkFromSharedQueue(ChunkReader& m_chunkReader, std::vector<unsigned char>& m_chunk)
+        bool fetchNextChunkFromSharedQueue(ChunkReader& m_chunkReader, FileChunk& m_chunk)
         {
-            if (!m_chunkReader.hasNext(m_chunk))
+            if (!m_chunkReader.hasNext(m_chunk.data))
             {
                 if (m_stopFlag.load())
                 {

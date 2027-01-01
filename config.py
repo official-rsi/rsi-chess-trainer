@@ -97,6 +97,12 @@ class TrainingConfig:
     newer one, so last.ckpt always holds the newest fully-written
     epoch."""
 
+    shared_stream: str | None = None
+    """Take the training batches from serve_batches.py, which writes them to this file (in /dev/shm), instead of opening a loader. Lets several trainings on one machine share the decoding."""
+
+    shared_stream_reader: int = 0
+    """Number of this training among the readers of the shared stream, from 0 on."""
+
     epoch_size: int = 1_073_741_824
     """Number of positions per epoch."""
 
@@ -119,7 +125,7 @@ class TrainingConfig:
         return max(1, self.epoch_size // self.batch_size)
 
     def __post_init__(self):
-        if not self.datasets:
+        if not self.datasets and not self.shared_stream:
             raise ValueError("Argument `datasets` is required.")
         if self.max_epochs <= 0 or self.epoch_size <= 0 or self.batch_size <= 0:
             raise ValueError(

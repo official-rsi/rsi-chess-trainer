@@ -62,7 +62,7 @@ Single networks against each other, 25,000 nodes a move, normalised Elo (95 %):
 | --- | --- |
 | Goal 0.8 × label all the time instead of a cycle between 1 and 0.7 | +5.7 ± 3.1 |
 | MontyValue7 with our BT6 labels added | +4.5 ± 3.3 |
-| Games with BT6 labels three times as often | +4.0 ± 2.5 |
+| Games with BT6 labels at weight 0.9 in the loss instead of 0.3 | +4.0 ± 2.5 |
 | Asymmetry 0.5 instead of 0.23 | +3.3 ± 3.1 |
 | Batches mixed better than the loader does | +0.4 ± 1.6 |
 | Goal 0.65 × label | −1.6 ± 3.3 |

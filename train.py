@@ -22,6 +22,7 @@ from model.modules.stack_table import (
     table_from_state_dict,
     table_to_str,
 )
+from model.team_loss import TeamLoss
 from trainer.callbacks import (
     CheckpointManager,
     DataLoaderBottleneckMonitor,
@@ -399,6 +400,15 @@ def main():
         shared_stream=args.shared_stream,
         shared_stream_reader=args.shared_stream_reader,
     )
+
+    if args.team_share > 0:
+        nnue.team_loss = TeamLoss(
+            train.source.readers,
+            args.shared_stream_reader,
+            args.team_share,
+            args.team_port,
+            device,
+        )
 
     optimizer_and_schedulers = nnue.configure_optimizers()
     optimizer, schedulers = _normalize_optimizer_and_schedulers(

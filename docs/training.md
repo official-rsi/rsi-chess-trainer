@@ -40,6 +40,15 @@ also in exactly the same order. The slowest one sets the pace. A training that
 was killed can be started again and goes on with the batch where it stopped. The
 stream ends when all trainings have ended.
 
+### Networks that learn as a team
+
+An engine can evaluate with several networks in turn. What counts then is how
+good the mean of their values is. With `--team-share 0.7 --data-loader-threads 1`
+all trainings on a shared stream learn together: 70 % of the loss of each network
+is that of the mean of all, the rest its own. Every training still writes its own
+network. They start and end together, and the log shows the loss of each network
+and that of the mean every 1000 steps.
+
 ## Local trainer development
 
 Use `run_docker.sh` to develop and test this checkout. See

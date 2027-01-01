@@ -103,6 +103,12 @@ class TrainingConfig:
     shared_stream_reader: int = 0
     """Number of this training among the readers of the shared stream, from 0 on."""
 
+    team_share: float = 0.0
+    """Train all readers of the shared stream as one team (model/team_loss.py): this part of the loss is that of the mean of their values, the rest is each network's own. 0.0 = every network for itself."""
+
+    team_port: int = 29777
+    """Local port over which the trainings of a team find each other."""
+
     epoch_size: int = 1_073_741_824
     """Number of positions per epoch."""
 
@@ -130,6 +136,13 @@ class TrainingConfig:
         if self.max_epochs <= 0 or self.epoch_size <= 0 or self.batch_size <= 0:
             raise ValueError(
                 "Arguments `max_epochs`, `epoch_size` and `batch_size` must be positive."
+            )
+        if self.team_share > 0 and (
+            not self.shared_stream or self.data_loader_threads != 1
+        ):
+            raise ValueError(
+                "--team-share needs --shared-stream and --data-loader-threads 1, "
+                "so that all networks see the same batches in the same order."
             )
         if self.check_val_every_n_epoch < 1:
             raise ValueError(

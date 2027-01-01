@@ -114,6 +114,9 @@ class NNUE(nn.Module):
         # Initialize the lambda controller
         self.lambda_scheduler = LambdaController()
 
+        # A TeamLoss when this network learns together with others
+        self.team_loss = None
+
         # The loss runs as ~20 eager pointwise kernels per step outside the
         # compiled model; replaced by a compiled version on request.
         self._sf_loss_fn = calculate_sf_loss
@@ -455,5 +458,14 @@ class NNUE(nn.Module):
         sf_loss = self._sf_loss_fn(
             scorenet, score, outcome, self.config.loss_params, actual_lambda
         )
+        if self.team_loss is not None and self.training:
+            sf_loss = self.team_loss(
+                sf_loss,
+                scorenet,
+                score,
+                lambda values: self._sf_loss_fn(
+                    values, score, outcome, self.config.loss_params, actual_lambda
+                ),
+            )
 
         return sf_loss

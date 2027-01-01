@@ -248,6 +248,11 @@ class SharedBatchProvider:
                 atexit.register(self.close)
             return self._ring
 
+    @property
+    def readers(self) -> int:
+        """Number of trainings that read the stream."""
+        return int(self._get_ring().header[READERS])
+
     def __iter__(self):
         return self
 

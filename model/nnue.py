@@ -5,6 +5,7 @@ from torchmetrics import MeanMetric, MetricCollection
 from .config import NNUEConfig
 from .lambda_utils import LambdaController
 from .model import NNUEModel
+from .position_picker import PositionPicker
 
 
 def _get_parameters(
@@ -47,7 +48,9 @@ def remap_tablebase_score(
     return torch.where(is_mate, remapped_score, score)
 
 
-def calculate_sf_loss(scorenet, score, outcome, loss_params, actual_lambda):
+def calculate_sf_loss(
+    scorenet, score, outcome, loss_params, actual_lambda, row_weight=None
+):
     score = remap_tablebase_score(
         score,
         base=loss_params.tb_remap_base,
@@ -79,6 +82,8 @@ def calculate_sf_loss(scorenet, score, outcome, loss_params, actual_lambda):
     weights = 1 + (2.0**loss_params.w1 - 1) * torch.pow(
         (pf - 0.5) ** 2 * pf * (1 - pf), loss_params.w2
     )
+    if row_weight is not None:
+        weights = weights * row_weight
     loss = (loss * weights).sum() / weights.sum()
 
     return loss
@@ -113,6 +118,10 @@ class NNUE(nn.Module):
 
         # Initialize the lambda controller
         self.lambda_scheduler = LambdaController()
+
+        # Created with the first batch, the config may still change (resume_from_model).
+        self._picker = None
+        self.current_lambda = None
 
         # The loss runs as ~20 eager pointwise kernels per step outside the
         # compiled model; replaced by a compiled version on request.
@@ -372,7 +381,8 @@ class NNUE(nn.Module):
 
     def train_step(self, batch, current_epoch, global_step):
         _ = current_epoch
-        loss = self.compute_loss(batch, global_step)
+        batch, row_weight = self.pick_positions(batch)
+        loss = self.compute_loss(batch, global_step, row_weight)
         self.loss_metrics["train_loss_epoch"].update(loss)
         return {"loss": loss, "train_loss": loss.detach()}
 
@@ -387,6 +397,8 @@ class NNUE(nn.Module):
         """``hook(batch)`` for the loader's prefetch thread (DevicePrefetcher), or None: the
         index-only work the model can do on a training batch once it is on the GPU, ahead of the
         step. It unpacks the batch as compute_loss does."""
+        if self.config.pick_share < 1.0:
+            return None  # the backward sees other index lists than the loader's
         prepare = self.model.input.prefetch_preparer()
         if prepare is None:
             return None
@@ -397,7 +409,43 @@ class NNUE(nn.Module):
 
         return hook
 
-    def compute_loss(self, batch: tuple[Tensor, ...], current_step: int):
+    def pick_positions(self, batch: tuple[Tensor, ...]):
+        """The positions of the batch to learn from and the weight of each (PositionPicker), or
+        the batch itself and None without --pick-share."""
+        if self.config.pick_share >= 1.0:
+            return batch, None
+        if self._picker is None:
+            self._picker = PositionPicker(
+                self.config.pick_share,
+                self.config.pick_floor,
+                seed=torch.initial_seed(),
+            )
+        us, them, white_indices, black_indices, outcome, score, stacks = batch
+        with torch.no_grad():
+            # Without fake quantization: good enough to choose by.
+            value = self.model(
+                us, them, white_indices, black_indices, stacks, False, False
+            )
+        value = (value * self.model.quantization.nnue2score).requires_grad_()
+        # The lambda of the last step: this step's is drawn for the picked positions.
+        last_lambda = self.current_lambda
+        loss = calculate_sf_loss(
+            value,
+            score,
+            outcome,
+            self.config.loss_params,
+            1.0 if last_lambda is None else last_lambda.mean(),
+        )
+        (slope,) = torch.autograd.grad(loss, value)
+        index, row_weight = self._picker.draw(slope)
+        return tuple(t.index_select(0, index) for t in batch), row_weight.view(-1, 1)
+
+    def compute_loss(
+        self,
+        batch: tuple[Tensor, ...],
+        current_step: int,
+        row_weight: Tensor | None = None,
+    ):
         quantize = current_step >= self.config.fake_quant_warmup_steps
         (
             us,
@@ -417,10 +465,16 @@ class NNUE(nn.Module):
             self.config.use_fake_act_quantization and quantize,
             self.config.use_fake_weight_quantization and quantize,
         )
-        return self.compute_loss_with_scorenet(scorenet, batch, current_step)
+        return self.compute_loss_with_scorenet(
+            scorenet, batch, current_step, row_weight
+        )
 
     def compute_loss_with_scorenet(
-        self, scorenet: Tensor, batch: tuple[Tensor, ...], current_step: int
+        self,
+        scorenet: Tensor,
+        batch: tuple[Tensor, ...],
+        current_step: int,
+        row_weight: Tensor | None = None,
     ):
         (
             _us,
@@ -453,7 +507,12 @@ class NNUE(nn.Module):
         self.current_lambda = actual_lambda.detach()
 
         sf_loss = self._sf_loss_fn(
-            scorenet, score, outcome, self.config.loss_params, actual_lambda
+            scorenet,
+            score,
+            outcome,
+            self.config.loss_params,
+            actual_lambda,
+            row_weight,
         )
 
         return sf_loss

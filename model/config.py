@@ -128,6 +128,10 @@ class NNUEConfig(FeatureConfig):
     """Whether to use fake quantization with STE for weights during training."""
     fake_quant_warmup_steps: int = 0
     """Train without fake quantization (activations and weights) for the first N steps."""
+    pick_share: float = 1.0
+    """Learn from this part of every batch only. A forward pass without gradients looks at all positions, and those with the steepest loss are drawn more often and count less in return, so that the gradient stays the same on average (1.0 = learn from all positions)."""
+    pick_floor: float = 0.2
+    """With pick_share: a position without any slope is drawn like one with this part of the mean slope."""
     init_seed: int = -1
     """Seed torch right before the model is built, so the initialization is reproducible; -1 leaves it unseeded."""
 

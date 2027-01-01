@@ -19,6 +19,14 @@ Training can also use a single small binpack, which requires much less storage
 but produces weaker networks. Use fast storage for data loading and allow
 additional CPU and memory resources for engine testing.
 
+## Learning from part of the positions
+
+A network that is already good gets most of its gradient from a small part of the
+positions. With `--pick-share 0.35` every batch goes through the network once
+without gradients, and the training step uses 35 % of its positions: those with
+the steepest loss are drawn more often and count less in return, so that the
+gradient stays the same on average. `--epoch-size` still counts all positions.
+
 ## Local trainer development
 
 Use `run_docker.sh` to develop and test this checkout. See

@@ -200,6 +200,7 @@ class SimpleTrainer:
         if self._ddp_model is not None:
             # DDP wraps the inner NNUEModel; run its forward to get scorenet,
             # then compute the loss on the plain NNUE object.
+            batch, row_weight = _unwrap_module(self.model).pick_positions(batch)
             (
                 us,
                 them,
@@ -220,7 +221,7 @@ class SimpleTrainer:
                 self.model.config.use_fake_weight_quantization and quantize,
             )
             loss = _unwrap_module(self.model).compute_loss_with_scorenet(
-                scorenet, batch, self.global_step
+                scorenet, batch, self.global_step, row_weight
             )
             _unwrap_module(self.model).loss_metrics["train_loss_epoch"].update(
                 loss.detach()

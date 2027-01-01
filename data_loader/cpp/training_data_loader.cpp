@@ -701,8 +701,9 @@ void SparseBatch::fill_targets(int i, const TrainingDataEntry& e) {
     is_white[i] = static_cast<float>(e.pos.sideToMove() == Color::White);
     // Search-tree samples have no result: outcome 2 makes the loss use the score alone.
     // Encode source_kind in tens digit (0=BT4, 1=BT6, 2=LTC_UCI_CP, 3=TB_DTM, 4=SF_RAW_NNUE, 5=BT4 leela96).
-    const float base_outcome = e.ply == TREE_SAMPLE_PLY ? 2.0f : (e.result + 1.0f) / 2.0f;
-    outcome[i]               = base_outcome + 10.0f * static_cast<float>(e.source_kind);
+    const bool  no_result    = e.ply == TREE_SAMPLE_PLY || (e.source_kind == 1 && e.group == 1);
+    const float base_outcome = no_result ? 2.0f : (e.result + 1.0f) / 2.0f;
+    outcome[i]               = base_outcome + 10.0f * static_cast<float>(e.source_kind + 8 * e.group);
     // The C4 run set HG2_LTC_LEGACY_CP=1 (LTC scores stay UCI centipawns). That is the
     // default here, so a recipe needs no environment variable; HG2_LTC_MATINV_CP=1
     // selects the material-inverted conversion instead.
@@ -1197,6 +1198,18 @@ std::function<bool(const TrainingDataEntry&)> make_skip_predicate(DataloaderSkip
 
         if (e.score == VALUE_NONE)
             return true;
+        if (e.source_kind == 1 && e.group >= 1)  // chosen and labelled one by one: only the mix of men counts
+        {
+            static thread_local const double top =
+              *std::max_element(target_pc_weights_lut.begin(), target_pc_weights_lut.end());
+            const int men = e.pos.piecesBB().count();
+            if (config.random_fen_skipping && rng::get_thread_local_rng()() < random_skip_threshold)
+                return true;
+            return men > 32
+                || rng::get_thread_local_rng()()
+                     >= static_cast<uint64_t>(std::min(0.999999, target_pc_weights_lut[men] / top)
+                                              * static_cast<double>(~0ULL));
+        }
         if (skip_placeholder_zero)
             return true;
 

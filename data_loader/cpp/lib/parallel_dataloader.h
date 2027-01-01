@@ -369,7 +369,27 @@ namespace binpack
             void reserve(std::size_t n) { data.reserve(n); }
         };
 
+        // group of the file, in the bits above the kind: 1 old Leela games, 2 nodes5000, 3 dfrc, 4 multinet, 5 test80 of 2022, 6 test80 of 2023 and later, 7 wrong is right
+        static std::uint8_t inferGroup(const std::string& path)
+        {
+            const auto has = [&](const char* x) { return path.find(x) != std::string::npos; };
+            if (has("wrongIsRight_nodes5000")) return 7;
+            if (has("T60T70") || has("test60-") || has("test77-") || has("test78-") || has("test79-")) return 1;
+            if (has("nodes5000pv2_UHO")) return 2;
+            if (has("dfrc_n5000")) return 3;
+            if (has("multinet_pv")) return 4;
+            if (has("test80-") && has("16tb7p")) return 5;
+            if (has("test80-")) return 6;
+            return 0;
+        }
+
         static std::uint8_t inferSourceKind(const std::string& path)
+        {
+            const std::uint8_t k = inferKind(path);
+            return static_cast<std::uint8_t>(k + 8 * (k == 0 ? inferGroup(path) : k == 1 && path.find("montyvalue7") != std::string::npos ? 1 : k == 1 && path.find("fishlong") != std::string::npos ? 2 : k == 1 && (path.find("v11vv.a.") != std::string::npos || path.find("v11vv.b.") != std::string::npos) ? 3 : k == 1 && path.find("v11vv.") != std::string::npos ? 4 : 0));
+        }
+
+        static std::uint8_t inferKind(const std::string& path)
         {
             if (path.find("relabel-sfraw") != std::string::npos)
                 return 4;
@@ -799,7 +819,8 @@ namespace binpack
                 while(!isEnd && !m_stopFlag.load())
                 {
                     auto e = m_chunkReader.next(m_chunk.data);
-                    e.source_kind = m_chunk.source_kind;
+                    e.source_kind = m_chunk.source_kind & 7;
+                    e.group = m_chunk.source_kind >> 3;
                     if (m_counter) ++preskip_count;
 
                     if (!m_chunkReader.hasNext(m_chunk.data))

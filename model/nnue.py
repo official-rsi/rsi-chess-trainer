@@ -59,6 +59,7 @@ def compute_target_pf_and_outcome(
 ) -> tuple[Tensor, Tensor, Tensor]:
     source_kind = torch.floor(outcome / 10.0)
     raw_outcome = outcome - 10.0 * source_kind
+    source_kind = source_kind - 8.0 * torch.floor(source_kind / 8.0)  # the group of the file stands above
     # Source 5 marks leela96 files: BT4 labels with their own loss weight.
     leela96 = source_kind == 5.0
     source_kind = source_kind - 5.0 * leela96

@@ -51,6 +51,7 @@ namespace binpack {
         std::int16_t score;
         std::uint16_t ply;
         std::int16_t result;
+        std::uint8_t group = 0; // files of BT4 games by origin, inferGroup()
         std::uint8_t source_kind = 0; // 0=BT4, 1=BT6, 2=LTC_UCI_CP, 3=TB_DTM, 4=SF_RAW_NNUE, 5=BT4 leela96
 
         // Exact Stockfish evaluate.cpp + uci.cpp inverse: uci_cp * ratio == raw_nnue

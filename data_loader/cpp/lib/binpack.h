@@ -26,6 +26,7 @@ THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 #pragma once
 
+#include <algorithm>
 #include <cstdio>
 #include <bit>
 #include <cassert>
@@ -33,6 +34,7 @@ THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 #include <cstdint>
 #include <ios>
 #include <string>
+#include <string_view>
 #include <vector>
 #include <cmath>
 #include <fstream>
@@ -102,6 +104,38 @@ namespace binpack
         {
             m_file.clear();
             m_file.seekg(0, std::ios_base::beg);
+        }
+
+        // Moves to the first chunk that begins at `position` or later, or to the start of the
+        // file if there is none. Chunks have no index, so the next header is searched for.
+        void seek_to_chunk_from(std::size_t position)
+        {
+            std::string block(suggestedChunkSize, '\0');
+
+            while (position + 8 <= m_sizeBytes)
+            {
+                const std::size_t length = std::min(block.size(), m_sizeBytes - position);
+                m_file.clear();
+                m_file.seekg(position, std::ios_base::beg);
+                m_file.read(block.data(), length);
+
+                const std::size_t found = std::string_view(block.data(), length).find("BINP");
+                if (found == std::string_view::npos)
+                {
+                    position += length - 3;
+                    continue;
+                }
+
+                position += found;
+                if (isChunkStart(position))
+                {
+                    m_file.seekg(position, std::ios_base::beg);
+                    return;
+                }
+                ++position;
+            }
+
+            seek_to_start();
         }
 
         void readNextChunkInto(std::vector<unsigned char>& buffer)
@@ -180,6 +214,34 @@ namespace binpack
             header[6] = h.chunkSize >> 16;
             header[7] = h.chunkSize >> 24;
             m_file.write(reinterpret_cast<const char*>(header), 8);
+        }
+
+        // The size of the chunk whose header is at `position`, if there is a header.
+        [[nodiscard]] std::optional<std::size_t> chunkSizeAt(std::size_t position)
+        {
+            unsigned char header[8] = {};
+            m_file.clear();
+            m_file.seekg(position, std::ios_base::beg);
+            m_file.read(reinterpret_cast<char*>(header), 8);
+            if (!m_file || std::memcmp(header, "BINP", 4) != 0)
+                return std::nullopt;
+
+            return header[4]
+                | (header[5] << 8)
+                | (header[6] << 16)
+                | (static_cast<std::size_t>(header[7]) << 24);
+        }
+
+        // "BINP" can also turn up inside a chunk. At the start of one, the next chunk or the end
+        // of the file follows where its size says.
+        [[nodiscard]] bool isChunkStart(std::size_t position)
+        {
+            const auto size = chunkSizeAt(position);
+            if (!size || *size > maxChunkSize)
+                return false;
+
+            const std::size_t end = position + 8 + *size;
+            return end == m_sizeBytes || chunkSizeAt(end).has_value();
         }
 
         [[nodiscard]] Header readChunkHeader()

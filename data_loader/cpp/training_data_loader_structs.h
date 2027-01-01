@@ -34,6 +34,7 @@ struct DataloaderIOConfig {
     int balance_window_mb;  // sliding window (MiB) for read balancing; <= 0 selects the default
     int
       shuffle_buffer_entries;  // per-worker decode+shuffle buffer (entries); <= 0 selects the default
+    int random_start;  // != 0: begin every file at a random chunk (cyclic streams of one rank)
 };
 
 struct DataloaderFileStats {

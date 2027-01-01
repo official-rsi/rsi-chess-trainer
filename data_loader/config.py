@@ -81,17 +81,24 @@ class DataloaderIOConfig:
     per decode worker, so this no longer dominates host memory. Smaller
     values trade mixing depth for memory. <= 0 selects the default."""
 
+    random_start: bool = False
+    """Begin every training file at a random chunk instead of its first one, so that a new stage
+    or a restart does not read the same beginnings of the files again. Single-GPU only: DDP ranks
+    share the chunks of a file by their number."""
+
 
 class CDataloaderIOConfig(ctypes.Structure):
     _fields_ = [
         ("balance_window_mb", ctypes.c_int),
         ("shuffle_buffer_entries", ctypes.c_int),
+        ("random_start", ctypes.c_int),
     ]
 
     def __init__(self, config: DataloaderIOConfig):
         super().__init__(
             balance_window_mb=config.balance_window_mb,
             shuffle_buffer_entries=config.shuffle_buffer_entries,
+            random_start=config.random_start,
         )
 
 

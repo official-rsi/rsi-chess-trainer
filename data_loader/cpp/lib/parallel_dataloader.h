@@ -380,6 +380,9 @@ namespace binpack
             m_world_size(world_size)
         {
             std::vector<std::uint64_t> sizes;
+            const bool randomStart = io_config.random_start && m_cyclic && m_world_size == 1;
+            std::mt19937_64 startRng(std::random_device{}());
+
             for (const auto& path : paths)
             {
                 auto& file = m_inputFiles.emplace_back(path, om | std::ios_base::in);
@@ -388,6 +391,9 @@ namespace binpack
                 {
                      throw std::runtime_error("Empty or corrupted file: " + path);
                 }
+
+                if (randomStart)
+                    file.seek_to_chunk_from(startRng() % file.sizeBytes());
 
                 sizes.emplace_back(file.sizeBytes());
             }

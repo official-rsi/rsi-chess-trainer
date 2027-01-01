@@ -486,6 +486,12 @@ class NNUE(nn.Module):
                 n = max(int(sk.numel()), 1)
                 pcts = {k: round(float((sk == k).sum().item()) * 100.0 / n, 2) for k in range(6)}
                 print(f"[source_kind] step={global_step} n={n} pcts={pcts}", flush=True)
+        import os as _os
+        if _os.environ.get("PICK"):
+            if not hasattr(NNUE, "_pick"):
+                from pick import Pick
+                NNUE._pick = Pick()
+            batch = NNUE._pick(self, batch, global_step)
         loss = self.compute_loss(batch, global_step)
         self.loss_metrics["train_loss_epoch"].update(loss)
         return {"loss": loss, "train_loss": loss.detach()}
@@ -501,6 +507,9 @@ class NNUE(nn.Module):
         """``hook(batch)`` for the loader's prefetch thread (DevicePrefetcher), or None: the
         index-only work the model can do on a training batch once it is on the GPU, ahead of the
         step. It unpacks the batch as compute_loss does."""
+        import os as _os
+        if float(_os.environ.get("PICK", "1")) < 1:
+            return None  # the lists of the whole batch are never sent back through (pick.py)
         prepare = self.model.input.prefetch_preparer()
         if prepare is None:
             return None
@@ -556,7 +565,8 @@ class NNUE(nn.Module):
                 return_blk_max=True,
             )
             loss = self.compute_loss_with_scorenet(scorenet, batch, current_step)
-            return loss + nnz_pen * blk_max_mean
+            w = getattr(self, "_pick_w", None)
+            return loss + nnz_pen * (blk_max_mean.mean() if w is None else (blk_max_mean * w.view(-1)).sum() / self._pick_n)
 
         scorenet = self.model(
             us,
@@ -605,6 +615,8 @@ class NNUE(nn.Module):
         pf, raw_outcome, row_weight = compute_target_pf_and_outcome(
             score, outcome, self.config.loss_params
         )
+        if self.training and getattr(self, "_pick_w", None) is not None:
+            row_weight = row_weight * self._pick_w
 
         blend = float(getattr(self.config, "distill_blend", 0.0))
         if blend > 0.0 and self.training:

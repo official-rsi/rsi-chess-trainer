@@ -147,10 +147,10 @@ class NNUEModel(nn.Module):
         if return_blk_max:
             blk = l0_.view(l0_.shape[0], -1, 4)
             blk_max_mean = (
-                (blk.amax(dim=-1) / _BLK_TAU).clamp(max=1.0).mean()
+                (blk.amax(dim=-1) / _BLK_TAU).clamp(max=1.0).mean(dim=1)
                 if _BLK_TAU > 0
-                else blk.amax(dim=-1).mean()
-            )
+                else blk.amax(dim=-1).mean(dim=1)
+            )  # one number a position (pick.py)
         x = self.layer_stacks(
             l0_, layer_stack_indices, fake_quantize_acts, fake_quantize_weights
         )

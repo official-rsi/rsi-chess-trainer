@@ -57,6 +57,8 @@ def make_data_loaders(
     rank=0,
     world_size=1,
     prefetch_hook=None,
+    shared_stream=None,
+    shared_stream_reader=0,
 ):
     """Training and validation DevicePrefetchers. Epoch and validation sizes are global, sharded
     across DDP ranks. Validation without its own files shares the training provider."""
@@ -90,7 +92,20 @@ def make_data_loaders(
             num_threads=num_prefetch_threads,
         )
 
-    train_batches = provider(train_filenames)
+    if shared_stream is None:
+        train_batches = provider(train_filenames)
+    elif world_size > 1:
+        raise ValueError("--shared-stream feeds single-GPU trainings, not DDP ranks")
+    else:
+        train_batches = data_loader.SharedBatchProvider(
+            shared_stream,
+            shared_stream_reader,
+            feature_name,
+            batch_size,
+            use_pinned_memory=use_pinned_memory,
+            device=prefetch_device or "cpu",
+            ls_keys=ls_keys,
+        )
     # Validation runs no backward, so only training batches need the model's prefetch work.
     train = prefetcher(train_batches, epoch_size, prefetch_hook)
     if val_size <= 0:
@@ -381,6 +396,8 @@ def main():
         rank=rank,
         world_size=world_size,
         prefetch_hook=nnue.prefetch_hook() if accelerator == "cuda" else None,
+        shared_stream=args.shared_stream,
+        shared_stream_reader=args.shared_stream_reader,
     )
 
     optimizer_and_schedulers = nnue.configure_optimizers()
@@ -454,6 +471,9 @@ def main():
     signal.signal(signal.SIGTERM, _handle_sigterm)
 
     trainer.fit(train, val)
+
+    if args.shared_stream:
+        train.source.close()
 
     if checkpoint_writer is not None:
         checkpoint_writer.flush()

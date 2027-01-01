@@ -1,6 +1,7 @@
 from ._native import FenBatchPtr, SparseBatchPtr
 from .config import DataloaderHllConfig, DataloaderIOConfig, DataloaderSkipConfig
 from .dataset import DevicePrefetcher, FenBatchProvider, SparseBatchProvider
+from .shared_stream import SharedBatchProvider
 from .stream import destroy_sparse_batch, get_sparse_batch_from_fens
 
 __all__ = [
@@ -10,6 +11,7 @@ __all__ = [
     "DevicePrefetcher",
     "FenBatchProvider",
     "FenBatchPtr",
+    "SharedBatchProvider",
     "SparseBatchProvider",
     # types
     "SparseBatchPtr",

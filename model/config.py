@@ -130,6 +130,12 @@ class NNUEConfig(FeatureConfig):
     """Train without fake quantization (activations and weights) for the first N steps."""
     init_seed: int = -1
     """Seed torch right before the model is built, so the initialization is reproducible; -1 leaves it unseeded."""
+    active_block_penalty: float = 0.0
+    """Weight in the training loss of the share of active blocks, that is blocks of four feature transformer outputs
+    that are not all 0. The first layer skips the others in the engine. 0 = no penalty."""
+    active_block_threshold: float = 4 / 128
+    """A block whose largest output is at least this large counts in full, so the penalty only pushes blocks that can
+    still be switched off."""
 
     model_config: OmitArgPrefixes[ModelConfig] = field(default_factory=ModelConfig)
     loss_params: OmitArgPrefixes[LossParams] = field(default_factory=LossParams)

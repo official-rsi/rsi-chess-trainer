@@ -7,6 +7,12 @@ from .modules.layer_stacks import stack_count, stack_keys
 from .quantize import QuantizationManager
 
 
+def active_block_share(l0_: torch.Tensor, threshold: float) -> torch.Tensor:
+    """Mean share of active blocks: a block of four outputs counts min(largest / threshold, 1)."""
+    largest = l0_.view(l0_.shape[0], -1, 4).amax(dim=-1)
+    return (largest / threshold).clamp(max=1.0).mean()
+
+
 class NNUEModel(nn.Module):
     def __init__(
         self,
@@ -117,6 +123,7 @@ class NNUEModel(nn.Module):
         layer_stack_indices: torch.Tensor,
         fake_quantize_acts: bool = True,
         fake_quantize_weights: bool = True,
+        active_block_threshold: float = 0.0,
     ):
         layer_stack_indices = self.layer_stacks.stack_remap[layer_stack_indices]
 
@@ -132,4 +139,6 @@ class NNUEModel(nn.Module):
             l0_, layer_stack_indices, fake_quantize_acts, fake_quantize_weights
         )
 
+        if active_block_threshold > 0.0:
+            return x, active_block_share(l0_, active_block_threshold)
         return x

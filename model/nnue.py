@@ -408,7 +408,8 @@ class NNUE(nn.Module):
             _score,
             layer_stack_indices,
         ) = batch
-        scorenet = self.model(
+        penalty = self.config.active_block_penalty if self.training else 0.0
+        output = self.model(
             us,
             them,
             white_indices,
@@ -416,8 +417,13 @@ class NNUE(nn.Module):
             layer_stack_indices,
             self.config.use_fake_act_quantization and quantize,
             self.config.use_fake_weight_quantization and quantize,
+            self.config.active_block_threshold if penalty > 0.0 else 0.0,
         )
-        return self.compute_loss_with_scorenet(scorenet, batch, current_step)
+        if penalty > 0.0:
+            scorenet, active_blocks = output
+            loss = self.compute_loss_with_scorenet(scorenet, batch, current_step)
+            return loss + penalty * active_blocks
+        return self.compute_loss_with_scorenet(output, batch, current_step)
 
     def compute_loss_with_scorenet(
         self, scorenet: Tensor, batch: tuple[Tensor, ...], current_step: int

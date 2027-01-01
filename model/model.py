@@ -1,5 +1,14 @@
+import os
+
 import torch
 from torch import nn
+
+_BLK_TAU = float(os.environ.get("BLK_TAU", "0"))
+if _BLK_TAU > 0:
+    print(
+        f"[blkpen] the penalty for active blocks counts min(largest activation / {_BLK_TAU}, 1)",
+        flush=True,
+    )
 
 from .config import ModelConfig
 from .modules import ComposedFeatureTransformer, LayerStacks, get_feature_cls
@@ -137,7 +146,11 @@ class NNUEModel(nn.Module):
         blk_max_mean = None
         if return_blk_max:
             blk = l0_.view(l0_.shape[0], -1, 4)
-            blk_max_mean = blk.amax(dim=-1).mean()
+            blk_max_mean = (
+                (blk.amax(dim=-1) / _BLK_TAU).clamp(max=1.0).mean()
+                if _BLK_TAU > 0
+                else blk.amax(dim=-1).mean()
+            )
         x = self.layer_stacks(
             l0_, layer_stack_indices, fake_quantize_acts, fake_quantize_weights
         )

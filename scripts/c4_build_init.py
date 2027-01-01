@@ -90,6 +90,12 @@ def main() -> None:
     p.add_argument("out", help="output .pt")
     p.add_argument("--ft-hier-factors", action="store_true", help="build with hierarchical FT factorizers (the C4 run used flat)")
     args = p.parse_args()
+    import struct
+    global LS_KEYS, LS_FACTORS, LS_REMAP_OFFICIAL
+    b = open(args.nnue, "rb").read(400); n = struct.unpack("<I", b[8:12])[0]; raw = struct.unpack("<I", b[12+n+4:12+n+8])[0]
+    if raw == 384:
+        LS_KEYS += ":rooks"; LS_FACTORS += ":rooks"; LS_REMAP_OFFICIAL = ""
+    print(raw, "raw cases")
 
     nnue, desc = _build_nnue_from_file(args.nnue, ft_hier_factors=args.ft_hier_factors)
     stats = _decoalesce_inplace(nnue)

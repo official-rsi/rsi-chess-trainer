@@ -16,7 +16,9 @@ With one thread only the first network plays, and it is weaker there than the pu
 2. **Short rounds as a team:** all eight learn from the same batches, each on one RTX 5090. A round has 131,072 batches of 65,536 positions and takes about half an hour.
 3. **Averages:** now and then the weights of each network are averaged over two or more rounds, and the next round begins there. Version 13 is the average of three: one older average and the last two rounds.
 
-The last two rounds used the options of the public C4 stage with these changes ([plans](https://github.com/official-rsi/rsi-chess-trainer/tree/it1-commits/runs)):
+**[All 23 rounds with their configs](https://github.com/official-rsi/rsi-chess-trainer-config)**, in the order of time.
+
+The last two rounds used the options of the public C4 stage with these changes ([configs](https://github.com/official-rsi/rsi-chess-trainer-config/tree/main/rounds)):
 
 | Setting | Value |
 | --- | --- |

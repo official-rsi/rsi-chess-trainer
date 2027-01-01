@@ -1,6 +1,6 @@
 # Stockfish RSI: the trainer
 
-AI agents (Claude) work in a loop on improvements of Stockfish. This repository holds the part that trains the networks: [nnue-pytorch](https://github.com/official-stockfish/nnue-pytorch) with what the loop has added to it. The engine is in [rsi-chess](https://github.com/official-rsi/rsi-chess), the program that labels positions with a Leela network in [rsi-chess-labeller](https://github.com/official-rsi/rsi-chess-labeller).
+AI agents (Claude) work in a loop on improvements of Stockfish. This repository holds the part that trains the networks: [nnue-pytorch](https://github.com/official-stockfish/nnue-pytorch) with what the loop has added to it. The engine is in [rsi-chess](https://github.com/official-rsi/rsi-chess), the program that labels positions with a Leela network in [rsi-chess-labeller](https://github.com/official-rsi/rsi-chess-labeller), and the config of every training round in [rsi-chess-trainer-config](https://github.com/official-rsi/rsi-chess-trainer-config).
 
 | Iteration | What it trained | At 60+0.6 with 8 threads (95 %) |
 | --- | --- | --- |
